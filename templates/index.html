@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Break-Even Analysis System</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <!-- Chart.js CDN for interactive graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23"></line>
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Break-Even Analysis System</h1>
+          <p class="brand-subtitle">Production Cost &amp; Financial Feasibility for Small Businesses</p>
+        </div>
+      </div>
+      <div class="currency-tag">
+        <span class="currency-badge">Currency: Indian Rupee (₹)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- Error Alert Box -->
+    <div id="errorBanner" class="alert-banner alert-error hidden" role="alert">
+      <div class="alert-icon">⚠️</div>
+      <div id="errorMessage" class="alert-content"></div>
+      <button type="button" class="alert-close" onclick="dismissError()">✕</button>
+    </div>
+
+    <!-- Section 1: Business Input Form -->
+    <section class="section-card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Business &amp; Cost Parameters</h2>
+          <p class="section-desc">Enter your monthly business numbers to calculate break-even quantity and operational viability.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadSampleData()">
+          Load Arun's Sample Data
+        </button>
+      </div>
+
+      <form id="calcForm" onsubmit="handleCalculate(event)">
+        <!-- Cost Model Selection -->
+        <div class="form-group model-selector-group">
+          <label class="form-label">Select Cost Model:</label>
+          <div class="radio-toggle-group">
+            <label class="radio-card">
+              <input type="radio" name="costModel" value="linear" checked onchange="toggleCostModel()">
+              <span class="radio-custom"></span>
+              <div class="radio-content">
+                <strong>Linear Cost Model</strong>
+                <span>VC(Q) = a &times; Q &nbsp;(Standard constant variable cost)</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="costModel" value="nonlinear" onchange="toggleCostModel()">
+              <span class="radio-custom"></span>
+              <div class="radio-content">
+                <strong>Nonlinear Cost Model</strong>
+                <span>VC(Q) = a &times; Q + b &times; Q² &nbsp;(Diseconomies or scale effects)</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Input Fields Grid -->
+        <div class="inputs-grid">
+          <!-- Business Name -->
+          <div class="form-group">
+            <label for="businessName" class="form-label">Business Name</label>
+            <input type="text" id="businessName" class="form-control" placeholder="e.g., Arun Enterprises" value="Arun Handicrafts" required>
+          </div>
+
+          <!-- Product Name -->
+          <div class="form-group">
+            <label for="productName" class="form-label">Product Name</label>
+            <input type="text" id="productName" class="form-control" placeholder="e.g., Leather Handbags" value="Handmade Leather Bags" required>
+          </div>
+
+          <!-- Monthly Fixed Cost -->
+          <div class="form-group">
+            <label for="fixedCost" class="form-label">Monthly Fixed Cost (₹)</label>
+            <div class="input-with-symbol">
+              <span class="input-symbol">₹</span>
+              <input type="number" id="fixedCost" class="form-control" placeholder="Rent, salaries, utilities" min="0" step="any" value="60000" required>
+            </div>
+            <span class="field-hint">Costs paid regardless of production volume</span>
+          </div>
+
+          <!-- Selling Price per Unit -->
+          <div class="form-group">
+            <label for="sellingPrice" class="form-label">Selling Price per Unit (₹)</label>
+            <div class="input-with-symbol">
+              <span class="input-symbol">₹</span>
+              <input type="number" id="sellingPrice" class="form-control" placeholder="Price charged to customer" min="0.01" step="any" value="1200" required>
+            </div>
+            <span class="field-hint">Must be higher than unit variable cost</span>
+          </div>
+
+          <!-- Variable Cost per Unit (a) -->
+          <div class="form-group">
+            <label for="varCostA" class="form-label">Variable Cost per Unit (₹)</label>
+            <div class="input-with-symbol">
+              <span class="input-symbol">₹</span>
+              <input type="number" id="varCostA" class="form-control" placeholder="Raw material, direct labour (a)" min="0" step="any" value="700" required>
+            </div>
+            <span class="field-hint">Direct cost to produce one unit</span>
+          </div>
+
+          <!-- Nonlinear Coefficient b (Hidden unless nonlinear) -->
+          <div class="form-group hidden" id="nonlinearFieldGroup">
+            <label for="varCostB" class="form-label">Nonlinear Cost Coefficient (b)</label>
+            <input type="number" id="varCostB" class="form-control" placeholder="e.g., 0.02 (b &times; Q²)" step="any" value="0.02">
+            <span class="field-hint">Accounts for overtime or machine strain at higher volumes</span>
+          </div>
+
+          <!-- Expected Sales Quantity -->
+          <div class="form-group">
+            <label for="expectedQuantity" class="form-label">Expected Sales / Production Quantity</label>
+            <div class="input-with-symbol">
+              <span class="input-symbol">Units</span>
+              <input type="number" id="expectedQuantity" class="form-control" placeholder="Monthly planned output" min="0" step="any" value="150" required>
+            </div>
+            <span class="field-hint">Your projected sales volume for the month</span>
+          </div>
+
+          <!-- Desired Target Profit -->
+          <div class="form-group">
+            <label for="desiredProfit" class="form-label">Desired Profit (₹)</label>
+            <div class="input-with-symbol">
+              <span class="input-symbol">₹</span>
+              <input type="number" id="desiredProfit" class="form-control" placeholder="Target monthly profit" min="0" step="any" value="40000">
+            </div>
+            <span class="field-hint">Target profit you aim to achieve</span>
+          </div>
+        </div>
+
+        <!-- Primary Action Button -->
+        <div class="form-actions">
+          <button type="submit" id="btnCalculate" class="btn btn-primary">
+            Calculate Break-Even &amp; Financials
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Results Container (Hidden until calculated) -->
+    <div id="resultsWrapper" class="results-wrapper hidden">
+
+      <!-- Operational Status Alert -->
+      <section class="status-banner" id="statusBanner">
+        <div class="status-indicator-badge" id="statusBadge">OPERATING STATUS</div>
+        <div class="status-message-wrap">
+          <h3 class="status-heading" id="statusTitle">Financial Viability Status</h3>
+          <p class="status-desc" id="statusDescription"></p>
+        </div>
+      </section>
+
+      <!-- 6 Primary Financial Summary Cards -->
+      <section class="cards-grid">
+        <!-- 1. Break-Even Quantity -->
+        <div class="metric-card card-highlight">
+          <div class="metric-label">Break-Even Quantity</div>
+          <div class="metric-value text-blue" id="resBreakEvenQ">--</div>
+          <div class="metric-sub" id="resBreakEvenTurnover">Turnover: --</div>
+        </div>
+
+        <!-- 2. Total Revenue -->
+        <div class="metric-card">
+          <div class="metric-label">Total Revenue</div>
+          <div class="metric-value text-green" id="resExpectedRev">--</div>
+          <div class="metric-sub" id="resRevSub">At expected output</div>
+        </div>
+
+        <!-- 3. Total Variable Cost -->
+        <div class="metric-card">
+          <div class="metric-label">Total Variable Cost</div>
+          <div class="metric-value" id="resExpectedVC">--</div>
+          <div class="metric-sub">Direct production expense</div>
+        </div>
+
+        <!-- 4. Total Production Cost -->
+        <div class="metric-card">
+          <div class="metric-label">Total Production Cost</div>
+          <div class="metric-value text-slate" id="resExpectedTC">--</div>
+          <div class="metric-sub">Fixed overhead + variable cost</div>
+        </div>
+
+        <!-- 5. Expected Profit / Loss -->
+        <div class="metric-card" id="resProfitCard">
+          <div class="metric-label">Expected Net Profit / (Loss)</div>
+          <div class="metric-value" id="resExpectedProfit">--</div>
+          <div class="metric-sub" id="resProfitMargin">Margin of safety: --</div>
+        </div>
+
+        <!-- 6. Required Quantity for Desired Profit -->
+        <div class="metric-card">
+          <div class="metric-label">Required for Desired Profit</div>
+          <div class="metric-value text-purple" id="resDesiredProfitQ">--</div>
+          <div class="metric-sub" id="resDesiredProfitSub">Target: --</div>
+        </div>
+      </section>
+
+      <!-- Secondary Business Indicators -->
+      <section class="section-card section-card-compact">
+        <div class="indicators-row">
+          <div class="indicator-item">
+            <span class="indicator-title">Unit Contribution Margin:</span>
+            <strong id="resUnitCM">--</strong>
+          </div>
+          <div class="indicator-divider"></div>
+          <div class="indicator-item">
+            <span class="indicator-title">Contribution Margin Ratio:</span>
+            <strong id="resCMRatio">--</strong>
+          </div>
+          <div class="indicator-divider"></div>
+          <div class="indicator-item">
+            <span class="indicator-title">Margin of Safety (Units):</span>
+            <strong id="resSafetyUnits">--</strong>
+          </div>
+          <div class="indicator-divider"></div>
+          <div class="indicator-item">
+            <span class="indicator-title">Margin of Safety (%):</span>
+            <strong id="resSafetyPercent">--</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Graph Section -->
+      <section class="section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Break-Even Financial Graph</h2>
+            <p class="section-desc">Visualizes Total Revenue R(Q) against Total Production Cost TC(Q). The intersection marks your Break-Even Point.</p>
+          </div>
+          <div class="chart-badges">
+            <span class="chart-badge badge-green">● Revenue</span>
+            <span class="chart-badge badge-red">● Total Cost</span>
+            <span class="chart-badge badge-blue">● Break-Even Point</span>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="breakEvenChart" height="120"></canvas>
+        </div>
+      </section>
+
+      <!-- What-If Analysis Section -->
+      <section class="section-card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">What-If Business Scenario Analysis</h2>
+            <p class="section-desc">Test how adjusting price or controlling costs affects your break-even quantity and net profit.</p>
+          </div>
+        </div>
+
+        <form id="whatifForm" onsubmit="handleWhatIf(event)">
+          <div class="whatif-grid">
+            <div class="form-group">
+              <label for="whatifPrice" class="form-label">Adjust Selling Price (₹)</label>
+              <div class="input-with-symbol">
+                <span class="input-symbol">₹</span>
+                <input type="number" id="whatifPrice" class="form-control" step="any" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="whatifVarCost" class="form-label">Adjust Variable Cost (₹)</label>
+              <div class="input-with-symbol">
+                <span class="input-symbol">₹</span>
+                <input type="number" id="whatifVarCost" class="form-control" step="any" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="whatifFixedCost" class="form-label">Adjust Monthly Fixed Cost (₹)</label>
+              <div class="input-with-symbol">
+                <span class="input-symbol">₹</span>
+                <input type="number" id="whatifFixedCost" class="form-control" step="any" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btnWhatIf" class="btn btn-secondary">
+              Recalculate Scenario
+            </button>
+            <button type="button" class="btn btn-text" onclick="resetWhatIf()">
+              Reset to Original
+            </button>
+          </div>
+        </form>
+
+        <!-- What-If Comparison Cards -->
+        <div id="whatifComparison" class="whatif-comparison-grid hidden">
+          <div class="comparison-card">
+            <div class="comp-title">Break-Even Quantity</div>
+            <div class="comp-row">
+              <span class="comp-label">Original:</span>
+              <span class="comp-orig" id="compBeOrig">--</span>
+            </div>
+            <div class="comp-row">
+              <span class="comp-label">Scenario:</span>
+              <span class="comp-new" id="compBeNew">--</span>
+            </div>
+            <div class="comp-delta" id="compBeDelta">--</div>
+          </div>
+
+          <div class="comparison-card">
+            <div class="comp-title">Expected Total Cost</div>
+            <div class="comp-row">
+              <span class="comp-label">Original:</span>
+              <span class="comp-orig" id="compTcOrig">--</span>
+            </div>
+            <div class="comp-row">
+              <span class="comp-label">Scenario:</span>
+              <span class="comp-new" id="compTcNew">--</span>
+            </div>
+            <div class="comp-delta" id="compTcDelta">--</div>
+          </div>
+
+          <div class="comparison-card">
+            <div class="comp-title">Expected Profit / Loss</div>
+            <div class="comp-row">
+              <span class="comp-label">Original:</span>
+              <span class="comp-orig" id="compProfOrig">--</span>
+            </div>
+            <div class="comp-row">
+              <span class="comp-label">Scenario:</span>
+              <span class="comp-new" id="compProfNew">--</span>
+            </div>
+            <div class="comp-delta" id="compProfDelta">--</div>
+          </div>
+
+          <div class="comparison-card">
+            <div class="comp-title">Target Profit Volume</div>
+            <div class="comp-row">
+              <span class="comp-label">Original:</span>
+              <span class="comp-orig" id="compDesOrig">--</span>
+            </div>
+            <div class="comp-row">
+              <span class="comp-label">Scenario:</span>
+              <span class="comp-new" id="compDesNew">--</span>
+            </div>
+            <div class="comp-delta" id="compDesDelta">--</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Newton-Raphson Numerical Method Details (Collapsible) -->
+      <section class="section-card">
+        <details class="nr-details">
+          <summary class="nr-summary">
+            <div>
+              <span class="nr-title">Numerical Engine: Newton-Raphson Convergence Log</span>
+              <span class="nr-subtitle">Click to view iterative root-finding steps: Q<sub>n+1</sub> = Q<sub>n</sub> - f(Q<sub>n</sub>) / f'(Q<sub>n</sub>)</span>
+            </div>
+            <span class="nr-toggle-icon">▼</span>
+          </summary>
+          <div class="nr-content">
+            <h4 class="nr-subheading">Break-Even Root Iteration History</h4>
+            <div class="table-responsive">
+              <table class="nr-table" id="nrBeTable">
+                <thead>
+                  <tr>
+                    <th>Step (n)</th>
+                    <th>Q<sub>n</sub></th>
+                    <th>f(Q<sub>n</sub>) [₹]</th>
+                    <th>f'(Q<sub>n</sub>)</th>
+                    <th>Q<sub>n+1</sub></th>
+                    <th>Step Error</th>
+                  </tr>
+                </thead>
+                <tbody id="nrBeTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="nrProfitSection" class="hidden" style="margin-top: 16px;">
+              <h4 class="nr-subheading">Desired Profit Target Iteration History</h4>
+              <div class="table-responsive">
+                <table class="nr-table" id="nrProfitTable">
+                  <thead>
+                    <tr>
+                      <th>Step (n)</th>
+                      <th>Q<sub>n</sub></th>
+                      <th>g(Q<sub>n</sub>) [₹]</th>
+                      <th>g'(Q<sub>n</sub>)</th>
+                      <th>Q<sub>n+1</sub></th>
+                      <th>Step Error</th>
+                    </tr>
+                  </thead>
+                  <tbody id="nrProfitTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Download Report Section -->
+      <section class="section-card report-action-card">
+        <div class="report-cta-content">
+          <div>
+            <h3 class="report-title">Download Official Business Report</h3>
+            <p class="report-desc">Generate an executive PDF report including your inputs, Newton-Raphson convergence tables, Break-Even graph, and strategic guidance.</p>
+          </div>
+          <button type="button" id="btnDownloadReport" class="btn btn-primary btn-lg" onclick="downloadPdfReport()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download Business Report (PDF)
+          </button>
+        </div>
+      </section>
+
+    </div><!-- /resultsWrapper -->
+
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-container">
+      <p>Break-Even Analysis System &bull; Designed for Small Business Decision Making &bull; All monetary figures in Indian Rupees (₹)</p>
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
